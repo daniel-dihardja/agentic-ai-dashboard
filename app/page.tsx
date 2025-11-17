@@ -8,7 +8,7 @@ export default function Home() {
         <Chatbot />
       </section>
 
-      <section className="p-6 md:col-span-2 bg-background overflow-auto border w-full">
+      <section className="p-6 md:col-span-2 bg-background overflow-auto border w-full scrollbar-thin">
         <Dashboard />
       </section>
     </div>
