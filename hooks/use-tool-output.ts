@@ -2,53 +2,41 @@
 
 import { useEffect, useRef } from "react";
 import type { UIMessage } from "@ai-sdk/react";
+import { MessagePart, ToolPart } from "@/types/ai-messages";
 
 interface UseToolOutputProps {
   messages: UIMessage[];
-  onToolOutput?: (
-    toolName: string,
-    output: unknown,
-    rawPart: Record<string, unknown>
-  ) => void;
+
+  /**
+   * Called when a tool result is available for the first time.
+   * - toolName: e.g. "generateBarChart"
+   * - output: the parsed tool output payload
+   * - rawPart: the full tool message part
+   */
+  onToolOutput?: (toolName: string, output: unknown, rawPart: ToolPart) => void;
 }
 
 /**
  * useToolOutput
  *
- * A React hook that listens to AI SDK chat messages and detects when a tool
- * has successfully produced output. When a tool result appears for the first
- * time, the hook invokes the provided `onToolOutput` callback.
+ * A React hook that detects when streamed AI messages produce a tool output.
+ * It guarantees that each *distinct* tool result (based on toolCallId)
+ * triggers the callback exactly once.
  *
- * Why this hook exists:
- * - The AI SDK streams messages that may contain tool calls and tool results.
- * - A single message may contain multiple parts of different types
- *   (text, reasoning, tool-call, tool-result, source-url, etc.).
- * - When a tool result arrives, it should be passed exactly once to the UI
- *   (for example to render a chart, update a dashboard, or trigger a workflow).
+ * Why share union types?
+ * - The hook receives message.parts from the AI SDK, which may include:
+ *   text parts, reasoning parts, source-url parts, tool parts, or unknown parts.
+ * - The `MessagePart` and `ToolPart` union types allow safe narrowing
+ *   without relying on `any` or `Record<string, unknown>`.
  *
- * What it does:
- * - Scans each message and identifies tool-related parts (`type === "tool-*"`).
- * - Ensures the part contains a toolCallId (required for deduplication).
- * - Skips error states (e.g., "output-error").
- * - Detects successful tool outputs ("output-available").
- * - Guarantees the callback is fired **only once per tool call**,
- *   even if React re-renders or messages update multiple times.
+ * How it works internally:
+ * - Iterate over all messages and cast each raw part to `MessagePart`
+ * - Use type guard helpers to detect tool parts
+ * - Skip already-processed toolCallId values
+ * - Ignore tool errors ("output-error")
+ * - Trigger callback only for successful results ("output-available")
  *
- * How to use it:
- * ```tsx
- * const { messages } = useChat();
- *
- * useToolOutput({
- *   messages,
- *   onToolOutput: (toolName, output) => {
- *     // Example: render a chart widget
- *     addChartToDashboard(output);
- *   }
- * });
- * ```
- *
- * This hook does not return anything — it acts like an event listener that
- * emits events when new tool outputs arrive.
+ * This hook emits events (via onToolOutput) but does not return data.
  */
 export function useToolOutput({ messages, onToolOutput }: UseToolOutputProps) {
   const processedTools = useRef(new Set<string>());
@@ -57,69 +45,51 @@ export function useToolOutput({ messages, onToolOutput }: UseToolOutputProps) {
     if (!onToolOutput) return;
 
     for (const message of messages) {
-      for (const part of message.parts as unknown[]) {
-        if (!isObject(part)) continue;
+      for (const rawPart of message.parts) {
+        const part = rawPart as MessagePart;
+
+        // Only tool parts are relevant
         if (!isToolPart(part)) continue;
-        if (!hasToolCallId(part)) continue;
 
-        const id = part.toolCallId;
+        const toolPart = part as ToolPart;
 
+        if (!toolPart.toolCallId) continue;
+
+        const id = toolPart.toolCallId;
+
+        // Skip duplicates
         if (processedTools.current.has(id)) continue;
 
-        if (isErrorOutput(part)) {
+        // Skip and mark errors so they are not processed repeatedly
+        if (toolPart.state === "output-error") {
           processedTools.current.add(id);
           continue;
         }
 
-        if (!isSuccessOutput(part)) continue;
+        // Process valid tool outputs
+        if (
+          toolPart.state === "output-available" &&
+          toolPart.output !== undefined
+        ) {
+          processedTools.current.add(id);
 
-        processedTools.current.add(id);
+          const toolName = toolPart.type.replace("tool-", "");
 
-        const toolName = part.type.replace("tool-", "");
-        onToolOutput(toolName, part.output, part);
+          onToolOutput(toolName, toolPart.output, toolPart);
+        }
       }
     }
   }, [messages, onToolOutput]);
 }
 
 /* -------------------------------------------------
-   Narrowing Helpers
+   Type Guards (work with the shared unions)
 ---------------------------------------------------- */
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isToolPart(
-  part: Record<string, unknown>
-): part is Record<string, unknown> & { type: string } {
+function isToolPart(part: MessagePart): part is ToolPart {
   return (
-    "type" in part &&
     typeof part.type === "string" &&
-    part.type.startsWith("tool-")
-  );
-}
-
-function hasToolCallId(
-  part: Record<string, unknown>
-): part is Record<string, unknown> & { toolCallId: string } {
-  return "toolCallId" in part && typeof part.toolCallId === "string";
-}
-
-function isErrorOutput(
-  part: Record<string, unknown>
-): part is Record<string, unknown> & { state: "output-error" } {
-  return "state" in part && part.state === "output-error";
-}
-
-function isSuccessOutput(part: Record<string, unknown>): part is Record<
-  string,
-  unknown
-> & {
-  state: "output-available";
-  output: unknown;
-} {
-  return (
-    "state" in part && part.state === "output-available" && "output" in part
+    part.type.startsWith("tool-") &&
+    "toolCallId" in part
   );
 }

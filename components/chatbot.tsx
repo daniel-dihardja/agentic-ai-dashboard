@@ -1,6 +1,11 @@
 "use client";
 
+import { useState, Fragment } from "react";
+import { useChat } from "@ai-sdk/react";
+import type { UIMessage } from "@ai-sdk/react";
+
 import { useToolOutput } from "@/hooks/use-tool-output";
+
 import { Action, Actions } from "@/components/ai-elements/actions";
 import {
   Conversation,
@@ -13,7 +18,7 @@ import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
-  type PromptInputMessage,
+  PromptInputMessage,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
@@ -30,30 +35,169 @@ import {
   SourcesContent,
   SourcesTrigger,
 } from "@/components/ai-elements/sources";
-import { useChat } from "@ai-sdk/react";
+
 import { CopyIcon, RefreshCcwIcon } from "lucide-react";
-import { Fragment, useState } from "react";
+import {
+  MessagePart,
+  ReasoningPart,
+  TextPart,
+  ToolPart,
+} from "@/types/ai-messages";
 
 interface ChatBotProps {
   debug?: boolean;
-  onToolOutput?: (
-    toolName: string,
-    result: unknown,
-    rawPart: Record<string, unknown>
-  ) => void;
+  onToolOutput?: (toolName: string, result: unknown, rawPart: ToolPart) => void;
 }
 
-const ChatBot = ({ onToolOutput, debug = false }: ChatBotProps) => {
+function SourceUrlSection({ message }: { message: UIMessage }) {
+  const urlParts = message.parts.filter(
+    (p) => (p as MessagePart).type === "source-url"
+  ) as Extract<MessagePart, { type: "source-url" }>[];
+
+  if (message.role !== "assistant" || urlParts.length === 0) return null;
+
+  return (
+    <Sources>
+      <SourcesTrigger count={urlParts.length} />
+      {urlParts.map((part, i) => (
+        <SourcesContent key={`${message.id}-${i}`}>
+          <Source href={part.url} title={part.url} />
+        </SourcesContent>
+      ))}
+    </Sources>
+  );
+}
+
+function TextPartBlock({
+  message,
+  part,
+  regenerate,
+  isLastAssistantMessage,
+}: {
+  message: UIMessage;
+  part: Extract<MessagePart, { type: "text" }>;
+  regenerate: () => void;
+  isLastAssistantMessage: boolean;
+}) {
+  return (
+    <>
+      <Message from={message.role}>
+        <MessageContent>
+          <Response>{part.text}</Response>
+        </MessageContent>
+      </Message>
+
+      {isLastAssistantMessage && (
+        <Actions className="mt-2">
+          <Action onClick={regenerate} label="Retry">
+            <RefreshCcwIcon className="size-3" />
+          </Action>
+
+          <Action
+            onClick={() => navigator.clipboard.writeText(part.text)}
+            label="Copy"
+          >
+            <CopyIcon className="size-3" />
+          </Action>
+        </Actions>
+      )}
+    </>
+  );
+}
+
+function ReasoningPartBlock({
+  part,
+  isStreaming,
+}: {
+  part: Extract<MessagePart, { type: "reasoning" }>;
+  isStreaming: boolean;
+}) {
+  return (
+    <Reasoning className="w-full" isStreaming={isStreaming}>
+      <ReasoningTrigger />
+      <ReasoningContent>{part.text}</ReasoningContent>
+    </Reasoning>
+  );
+}
+
+function DebugToolOutput({ part }: { part: ToolPart }) {
+  return (
+    <pre className="border border-muted rounded-md p-6 m-3 overflow-auto bg-blue-950 text-white">
+      {JSON.stringify(part, null, 2)}
+    </pre>
+  );
+}
+
+function MessageRenderer({
+  message,
+  status,
+  regenerate,
+  debug,
+}: {
+  message: UIMessage;
+  status: string;
+  regenerate: () => void;
+  debug: boolean;
+}) {
+  return (
+    <div>
+      <SourceUrlSection message={message} />
+
+      {message.parts.map((rawPart, i) => {
+        const part = rawPart as MessagePart;
+        const key = `${message.id}-${i}`;
+        const isLast = i === message.parts.length - 1;
+        const isLastAssistantMessage = message.role === "assistant" && isLast;
+
+        switch (part.type) {
+          case "text":
+            return (
+              <Fragment key={key}>
+                <TextPartBlock
+                  message={message}
+                  part={part as TextPart}
+                  regenerate={regenerate}
+                  isLastAssistantMessage={isLastAssistantMessage}
+                />
+              </Fragment>
+            );
+
+          case "reasoning":
+            return (
+              <ReasoningPartBlock
+                key={key}
+                part={part as ReasoningPart}
+                isStreaming={
+                  status === "streaming" && isLast && message.id === message.id
+                }
+              />
+            );
+
+          case "source-url":
+            return null;
+
+          default:
+            // Tool debug display
+            if (debug && (part.type as string).startsWith("tool-")) {
+              return <DebugToolOutput key={key} part={part as ToolPart} />;
+            }
+
+            return null;
+        }
+      })}
+    </div>
+  );
+}
+
+export default function ChatBot({ onToolOutput, debug = false }: ChatBotProps) {
   const [input, setInput] = useState("");
   const { messages, sendMessage, status, regenerate } = useChat();
 
   useToolOutput({ messages, onToolOutput });
 
-  const handleSubmit = (message: PromptInputMessage) => {
-    const hasText = Boolean(message.text);
-    if (!hasText) return;
-
-    sendMessage({ text: message.text as string });
+  const handleSubmit = (msg: PromptInputMessage) => {
+    if (!msg.text) return;
+    sendMessage({ text: msg.text });
     setInput("");
   };
 
@@ -62,104 +206,14 @@ const ChatBot = ({ onToolOutput, debug = false }: ChatBotProps) => {
       <div className="flex flex-col h-full">
         <Conversation className="h-full scrollbar-thin">
           <ConversationContent>
-            {messages.map((message) => (
-              <div key={message.id}>
-                {/* Source URLs */}
-                {message.role === "assistant" &&
-                  message.parts.some((p) => p.type === "source-url") && (
-                    <Sources>
-                      <SourcesTrigger
-                        count={
-                          message.parts.filter(
-                            (part) => part.type === "source-url"
-                          ).length
-                        }
-                      />
-
-                      {message.parts
-                        .filter((p) => p.type === "source-url")
-                        .map((part, i) => (
-                          <SourcesContent key={`${message.id}-${i}`}>
-                            <Source href={part.url} title={part.url} />
-                          </SourcesContent>
-                        ))}
-                    </Sources>
-                  )}
-
-                {/* Message Content */}
-                {message.parts.map((part, i) => {
-                  const key = `${message.id}-${i}`;
-
-                  switch (part.type) {
-                    case "text":
-                      return (
-                        <Fragment key={key}>
-                          <Message from={message.role}>
-                            <MessageContent>
-                              <Response>{part.text}</Response>
-                            </MessageContent>
-                          </Message>
-
-                          {message.role === "assistant" &&
-                            i === message.parts.length - 1 && (
-                              <Actions className="mt-2">
-                                <Action
-                                  onClick={() => regenerate()}
-                                  label="Retry"
-                                >
-                                  <RefreshCcwIcon className="size-3" />
-                                </Action>
-
-                                <Action
-                                  onClick={() =>
-                                    navigator.clipboard.writeText(part.text)
-                                  }
-                                  label="Copy"
-                                >
-                                  <CopyIcon className="size-3" />
-                                </Action>
-                              </Actions>
-                            )}
-                        </Fragment>
-                      );
-
-                    case "reasoning":
-                      return (
-                        <Reasoning
-                          key={key}
-                          className="w-full"
-                          isStreaming={
-                            status === "streaming" &&
-                            i === message.parts.length - 1 &&
-                            message.id === messages.at(-1)?.id
-                          }
-                        >
-                          <ReasoningTrigger />
-                          <ReasoningContent>{part.text}</ReasoningContent>
-                        </Reasoning>
-                      );
-
-                    /* ------------------ TOOL OUTPUT (debug only) ------------------ */
-                    default:
-                      if (
-                        debug &&
-                        typeof part.type === "string" &&
-                        part.type.startsWith("tool-")
-                      ) {
-                        return (
-                          <pre
-                            key={key}
-                            className="border border-muted rounded-md p-6 m-3 overflow-auto bg-blue-950 text-white"
-                          >
-                            {JSON.stringify(part, null, 2)}
-                          </pre>
-                        );
-                      }
-
-                      return null;
-                  }
-                })}
-              </div>
+            {messages.map((msg) => (
+              <MessageRenderer
+                key={msg.id}
+                message={msg}
+                status={status}
+                regenerate={regenerate}
+                debug={debug}
+              />
             ))}
 
             {status === "submitted" && <Loader />}
@@ -168,7 +222,6 @@ const ChatBot = ({ onToolOutput, debug = false }: ChatBotProps) => {
           <ConversationScrollButton />
         </Conversation>
 
-        {/* Input */}
         <PromptInput
           onSubmit={handleSubmit}
           className="mt-4"
@@ -190,6 +243,4 @@ const ChatBot = ({ onToolOutput, debug = false }: ChatBotProps) => {
       </div>
     </div>
   );
-};
-
-export default ChatBot;
+}
