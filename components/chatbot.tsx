@@ -1,5 +1,6 @@
 "use client";
 
+import { useToolOutput } from "@/hooks/use-tool-output";
 import { Action, Actions } from "@/components/ai-elements/actions";
 import {
   Conversation,
@@ -33,9 +34,19 @@ import { useChat } from "@ai-sdk/react";
 import { CopyIcon, RefreshCcwIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 
-const ChatBot = () => {
+interface ChatBotProps {
+  onToolOutput?: (
+    toolName: string,
+    result: unknown,
+    rawPart: Record<string, unknown>
+  ) => void;
+}
+
+const ChatBot = ({ onToolOutput }: ChatBotProps) => {
   const [input, setInput] = useState("");
   const { messages, sendMessage, status, regenerate } = useChat();
+
+  useToolOutput({ messages, onToolOutput });
 
   const handleSubmit = (message: PromptInputMessage) => {
     const hasText = Boolean(message.text);
@@ -52,10 +63,9 @@ const ChatBot = () => {
           <ConversationContent>
             {messages.map((message) => (
               <div key={message.id}>
-                {/* SOURCE LINK BUBBLES */}
+                {/* SOURCE LINKS */}
                 {message.role === "assistant" &&
-                  message.parts.filter((part) => part.type === "source-url")
-                    .length > 0 && (
+                  message.parts.some((p) => p.type === "source-url") && (
                     <Sources>
                       <SourcesTrigger
                         count={
@@ -66,14 +76,10 @@ const ChatBot = () => {
                       />
 
                       {message.parts
-                        .filter((part) => part.type === "source-url")
+                        .filter((p) => p.type === "source-url")
                         .map((part, i) => (
                           <SourcesContent key={`${message.id}-${i}`}>
-                            <Source
-                              key={`${message.id}-${i}`}
-                              href={part.url}
-                              title={part.url}
-                            />
+                            <Source href={part.url} title={part.url} />
                           </SourcesContent>
                         ))}
                     </Sources>
@@ -81,11 +87,12 @@ const ChatBot = () => {
 
                 {/* MESSAGE CONTENT */}
                 {message.parts.map((part, i) => {
+                  const key = `${message.id}-${i}`;
+
                   switch (part.type) {
-                    /* ---------------------- TEXT ---------------------- */
                     case "text":
                       return (
-                        <Fragment key={`${message.id}-${i}`}>
+                        <Fragment key={key}>
                           <Message from={message.role}>
                             <MessageContent>
                               <Response>{part.text}</Response>
@@ -115,11 +122,10 @@ const ChatBot = () => {
                         </Fragment>
                       );
 
-                    /* ---------------------- REASONING ---------------------- */
                     case "reasoning":
                       return (
                         <Reasoning
-                          key={`${message.id}-${i}`}
+                          key={key}
                           className="w-full"
                           isStreaming={
                             status === "streaming" &&
@@ -132,18 +138,22 @@ const ChatBot = () => {
                         </Reasoning>
                       );
 
-                    /* ---------------------- TOOL OUTPUTS ---------------------- */
-                    case "tool-generateBarChart":
-                      return (
-                        <pre
-                          key={`${message.id}-${i}`}
-                          className="border border-muted rounded-md p-6 m-3 overflow-auto bg-blue-950 text-white"
-                        >
-                          {JSON.stringify(part, null, 2)}
-                        </pre>
-                      );
-
+                    /* ------------------- TOOL OUTPUT ------------------- */
                     default:
+                      if (
+                        typeof part.type === "string" &&
+                        part.type.startsWith("tool-")
+                      ) {
+                        return (
+                          <pre
+                            key={key}
+                            className="border border-muted rounded-md p-6 m-3 overflow-auto bg-blue-950 text-white"
+                          >
+                            {JSON.stringify(part, null, 2)}
+                          </pre>
+                        );
+                      }
+
                       return null;
                   }
                 })}
