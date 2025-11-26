@@ -64,10 +64,14 @@ export async function POST(req: Request) {
 
   const agent = new Agent({
     model: openai("gpt-4o-mini"),
-    stopWhen: stepCountIs(10),
-    tools: {
-      generateBarChart,
-    },
+    stopWhen: stepCountIs(5),
+    tools: { generateBarChart },
+    system: `
+    When calling "generateBarChart", always provide ALL fields:
+    title, description, footerSummary, footerSubtext, data, labelKey, valueKey.
+    For now, ALWAYS generate your own mocked data. Never ask the user for data.
+    Only call the tool when all fields are ready—never partially.
+  `,
   });
 
   const stream = agent.stream({
