@@ -12,87 +12,84 @@ import {
 
 /**
  * Props used to configure and populate the KPI card.
- * Designed to be AI-friendly with explicit meaning and example formats.
+ * Only title and value are required.
+ * All other props are optional and rendered conditionally.
  */
 export interface KpiCardProps {
-  /**
-   * Main title of the KPI.
-   * Example: "Total Revenue"
-   */
-  title?: string;
+  /** Main title of the KPI. Example: "Total Revenue" */
+  title: string;
 
-  /**
-   * Short context describing the KPI.
-   * Example: "This month"
-   */
+  /** The primary KPI value. Example: "€24,300" or "78%" */
+  value: string | number;
+
+  /** Short context describing the KPI. Example: "This month" */
   description?: string;
 
-  /**
-   * The primary KPI value.
-   * Example: "€24,300" or "78%"
-   */
-  value?: string | number;
-
-  /**
-   * Text describing the change or trend.
-   * Example: "+12.4% from last month"
-   */
+  /** Text describing the change or trend. Example: "+12.4% from last month" */
   deltaText?: string;
 
-  /**
-   * Indicates whether the trend is positive or negative.
-   * Determines the icon + color.
-   */
+  /** Determines arrow direction & color. */
   deltaDirection?: "up" | "down";
 
-  /**
-   * Extra context below the delta info.
-   * Example: "Compared to previous period"
-   */
+  /** Additional subtext below the delta. */
   footerSubtext?: string;
 
-  /**
-   * Optional custom icon instead of the default trend icons.
-   * Example: Activity, Users, DollarSign, etc.
-   */
+  /** Optional custom Lucide icon. */
   icon?: LucideIcon;
 }
 
 export function KpiCard({
-  title = "KPI Title",
-  description = "KPI Description",
-  value = "123",
-  deltaText = "+0%",
-  deltaDirection = "up",
-  footerSubtext = "Additional context here",
+  title,
+  value,
+  description,
+  deltaText,
+  deltaDirection,
+  footerSubtext,
   icon: CustomIcon,
 }: KpiCardProps) {
   const Icon =
-    CustomIcon ?? (deltaDirection === "up" ? TrendingUp : TrendingDown);
+    CustomIcon ??
+    (deltaDirection === "up"
+      ? TrendingUp
+      : deltaDirection === "down"
+      ? TrendingDown
+      : null);
 
   const trendColor =
-    deltaDirection === "up" ? "text-green-600" : "text-red-600";
+    deltaDirection === "up"
+      ? "text-green-600"
+      : deltaDirection === "down"
+      ? "text-red-600"
+      : "";
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
 
       <CardContent>
         <div className="text-4xl font-bold tracking-tight">{value}</div>
       </CardContent>
 
-      <CardFooter className="flex-col items-start gap-2 text-sm">
-        <div className={`flex gap-2 font-medium leading-none ${trendColor}`}>
-          {deltaText}
-          <Icon className="h-4 w-4" />
-        </div>
-        <div className="text-muted-foreground leading-none">
-          {footerSubtext}
-        </div>
-      </CardFooter>
+      {(deltaText || footerSubtext) && (
+        <CardFooter className="flex-col items-start gap-2 text-sm">
+          {deltaText && (
+            <div
+              className={`flex gap-2 font-medium leading-none ${trendColor}`}
+            >
+              {deltaText}
+              {Icon && <Icon className="h-4 w-4" />}
+            </div>
+          )}
+          {footerSubtext && (
+            <div className="text-muted-foreground leading-none">
+              {footerSubtext}
+            </div>
+          )}
+        </CardFooter>
+      )}
     </Card>
   );
 }
