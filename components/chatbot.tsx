@@ -63,7 +63,6 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
           <ConversationContent>
             {messages.map((message) => (
               <div key={message.id}>
-                {/* SOURCE LINKS */}
                 {message.role === "assistant" &&
                   message.parts.some((p) => p.type === "source-url") && (
                     <Sources>
@@ -85,7 +84,6 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
                     </Sources>
                   )}
 
-                {/* MESSAGE CONTENT */}
                 {message.parts.map((part, i) => {
                   const key = `${message.id}-${i}`;
 
@@ -138,7 +136,6 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
                         </Reasoning>
                       );
 
-                    /* ------------------- TOOL OUTPUT ------------------- */
                     default:
                       if (
                         typeof part.type === "string" &&
@@ -166,7 +163,6 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
           <ConversationScrollButton />
         </Conversation>
 
-        {/* INPUT */}
         <PromptInput
           onSubmit={handleSubmit}
           className="mt-4"
