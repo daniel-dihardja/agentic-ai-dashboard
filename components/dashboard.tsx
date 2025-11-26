@@ -8,6 +8,16 @@ import { MarkdownWidget } from "./markdown-widget";
 export function Dashboard() {
   return (
     <div className="w-full space-y-8">
+      {/* ------------------- HEADLINE SECTION ------------------- */}
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight">
+          Analytics Dashboard
+        </h1>
+        <p className="text-muted-foreground">
+          Overview of key performance indicators and recent activity.
+        </p>
+      </div>
+
       {/* ------------------- KPI CARD GRID ------------------- */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <KpiCard
