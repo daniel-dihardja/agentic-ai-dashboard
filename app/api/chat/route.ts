@@ -1,13 +1,21 @@
 import { openai } from "@ai-sdk/openai";
-import { streamText, UIMessage, convertToModelMessages } from "ai";
+import {
+  Experimental_Agent as Agent,
+  convertToModelMessages,
+  UIMessage,
+} from "ai";
 
 export async function POST(req: Request) {
   const { messages }: { messages: UIMessage[] } = await req.json();
 
-  const result = streamText({
+  const agent = new Agent({
     model: openai("gpt-4o-mini"),
+    tools: {},
+  });
+
+  const stream = agent.stream({
     messages: convertToModelMessages(messages),
   });
 
-  return result.toUIMessageStreamResponse();
+  return stream.toUIMessageStreamResponse();
 }
