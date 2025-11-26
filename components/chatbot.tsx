@@ -35,6 +35,7 @@ import { CopyIcon, RefreshCcwIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 
 interface ChatBotProps {
+  debug?: boolean;
   onToolOutput?: (
     toolName: string,
     result: unknown,
@@ -42,7 +43,7 @@ interface ChatBotProps {
   ) => void;
 }
 
-const ChatBot = ({ onToolOutput }: ChatBotProps) => {
+const ChatBot = ({ onToolOutput, debug = false }: ChatBotProps) => {
   const [input, setInput] = useState("");
   const { messages, sendMessage, status, regenerate } = useChat();
 
@@ -63,6 +64,7 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
           <ConversationContent>
             {messages.map((message) => (
               <div key={message.id}>
+                {/* Source URLs */}
                 {message.role === "assistant" &&
                   message.parts.some((p) => p.type === "source-url") && (
                     <Sources>
@@ -84,6 +86,7 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
                     </Sources>
                   )}
 
+                {/* Message Content */}
                 {message.parts.map((part, i) => {
                   const key = `${message.id}-${i}`;
 
@@ -136,8 +139,10 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
                         </Reasoning>
                       );
 
+                    /* ------------------ TOOL OUTPUT (debug only) ------------------ */
                     default:
                       if (
+                        debug &&
                         typeof part.type === "string" &&
                         part.type.startsWith("tool-")
                       ) {
@@ -163,6 +168,7 @@ const ChatBot = ({ onToolOutput }: ChatBotProps) => {
           <ConversationScrollButton />
         </Conversation>
 
+        {/* Input */}
         <PromptInput
           onSubmit={handleSubmit}
           className="mt-4"

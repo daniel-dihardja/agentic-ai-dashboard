@@ -12,6 +12,7 @@ export default function Home() {
             console.log("Tool invoked:", toolName);
             console.log("Tool result:", result);
           }}
+          debug={true}
         />
       </section>
 
