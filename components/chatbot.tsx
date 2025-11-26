@@ -39,12 +39,9 @@ const ChatBot = () => {
 
   const handleSubmit = (message: PromptInputMessage) => {
     const hasText = Boolean(message.text);
-    if (!hasText) {
-      return;
-    }
-    sendMessage({
-      text: message.text as string,
-    });
+    if (!hasText) return;
+
+    sendMessage({ text: message.text as string });
     setInput("");
   };
 
@@ -55,6 +52,7 @@ const ChatBot = () => {
           <ConversationContent>
             {messages.map((message) => (
               <div key={message.id}>
+                {/* SOURCE LINK BUBBLES */}
                 {message.role === "assistant" &&
                   message.parts.filter((part) => part.type === "source-url")
                     .length > 0 && (
@@ -66,6 +64,7 @@ const ChatBot = () => {
                           ).length
                         }
                       />
+
                       {message.parts
                         .filter((part) => part.type === "source-url")
                         .map((part, i) => (
@@ -79,8 +78,11 @@ const ChatBot = () => {
                         ))}
                     </Sources>
                   )}
+
+                {/* MESSAGE CONTENT */}
                 {message.parts.map((part, i) => {
                   switch (part.type) {
+                    /* ---------------------- TEXT ---------------------- */
                     case "text":
                       return (
                         <Fragment key={`${message.id}-${i}`}>
@@ -89,8 +91,9 @@ const ChatBot = () => {
                               <Response>{part.text}</Response>
                             </MessageContent>
                           </Message>
+
                           {message.role === "assistant" &&
-                            i === messages.length - 1 && (
+                            i === message.parts.length - 1 && (
                               <Actions className="mt-2">
                                 <Action
                                   onClick={() => regenerate()}
@@ -98,6 +101,7 @@ const ChatBot = () => {
                                 >
                                   <RefreshCcwIcon className="size-3" />
                                 </Action>
+
                                 <Action
                                   onClick={() =>
                                     navigator.clipboard.writeText(part.text)
@@ -110,6 +114,8 @@ const ChatBot = () => {
                             )}
                         </Fragment>
                       );
+
+                    /* ---------------------- REASONING ---------------------- */
                     case "reasoning":
                       return (
                         <Reasoning
@@ -125,17 +131,32 @@ const ChatBot = () => {
                           <ReasoningContent>{part.text}</ReasoningContent>
                         </Reasoning>
                       );
+
+                    /* ---------------------- TOOL OUTPUTS ---------------------- */
+                    case "tool-generateBarChart":
+                      return (
+                        <pre
+                          key={`${message.id}-${i}`}
+                          className="border border-muted rounded-md p-6 m-3 overflow-auto bg-blue-950 text-white"
+                        >
+                          {JSON.stringify(part, null, 2)}
+                        </pre>
+                      );
+
                     default:
                       return null;
                   }
                 })}
               </div>
             ))}
+
             {status === "submitted" && <Loader />}
           </ConversationContent>
+
           <ConversationScrollButton />
         </Conversation>
 
+        {/* INPUT */}
         <PromptInput
           onSubmit={handleSubmit}
           className="mt-4"
@@ -148,6 +169,7 @@ const ChatBot = () => {
               value={input}
             />
           </PromptInputBody>
+
           <PromptInputFooter>
             <PromptInputTools />
             <PromptInputSubmit disabled={!input && !status} status={status} />
