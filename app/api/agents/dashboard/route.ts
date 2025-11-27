@@ -23,6 +23,7 @@ export async function POST(req: Request) {
   const agent = new Agent({
     model: openai("gpt-4o-mini"),
     stopWhen: stepCountIs(5),
+    temperature: 0,
     tools: {
       generateBarChart,
       generateKpiCard,
