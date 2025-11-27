@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const generateKpiCard = tool({
   description:
-    "Generate one or more KPI cards. Returns an array of KPI configurations without modification.",
+    "Generate KPI cards in a single tool call. Accepts an array of KPI card objects and returns them unchanged. Use this tool to output ALL KPI cards for the current request in ONE call. Never call this tool multiple times, and never generate more cards than the user requested or provided.",
 
   inputSchema: z.object({
     cards: z
@@ -17,7 +17,7 @@ export const generateKpiCard = tool({
           footerNote: z.string().optional(),
         })
       )
-      .describe("Array of KPI card objects."),
+      .describe("List of KPI cards to render, exactly matching user request."),
   }),
 
   execute: async (params) => params,
