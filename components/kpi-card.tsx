@@ -1,6 +1,5 @@
 "use client";
 
-import { TrendingUp, TrendingDown, type LucideIcon } from "lucide-react";
 import {
   Card,
   CardHeader,
@@ -10,55 +9,28 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 
-/**
- * Props used to configure and populate the KPI card.
- * Only title and value are required.
- * All other props are optional and rendered conditionally.
- */
 export interface KpiCardProps {
-  /** Main title of the KPI. Example: "Total Revenue" */
   title: string;
-
-  /** The primary KPI value. Example: "€24,300" or "78%" */
   value: string | number;
-
-  /** Short context describing the KPI. Example: "This month" */
   description?: string;
-
-  /** Text describing the change or trend. Example: "+12.4% from last month" */
-  deltaText?: string;
-
-  /** Determines arrow direction & color. */
-  deltaDirection?: "up" | "down";
-
-  /** Additional subtext below the delta. */
-  footerSubtext?: string;
-
-  /** Optional custom Lucide icon. */
-  icon?: LucideIcon;
+  trendText?: string;
+  trendDirection?: "up" | "down";
+  footerNote?: string;
 }
 
 export function KpiCard({
   title,
   value,
   description,
-  deltaText,
-  deltaDirection,
-  footerSubtext,
-  icon: CustomIcon,
+  trendText,
+  trendDirection,
+  footerNote,
 }: KpiCardProps) {
-  const Icon =
-    CustomIcon ??
-    (deltaDirection === "up"
-      ? TrendingUp
-      : deltaDirection === "down"
-      ? TrendingDown
-      : null);
-
+  /** Trend color for text */
   const trendColor =
-    deltaDirection === "up"
+    trendDirection === "up"
       ? "text-green-600"
-      : deltaDirection === "down"
+      : trendDirection === "down"
       ? "text-red-600"
       : "";
 
@@ -73,19 +45,19 @@ export function KpiCard({
         <div className="text-4xl font-bold tracking-tight">{value}</div>
       </CardContent>
 
-      {(deltaText || footerSubtext) && (
+      {(trendText || footerNote) && (
         <CardFooter className="flex-col items-start gap-2 text-sm">
-          {deltaText && (
+          {trendText && (
             <div
               className={`flex gap-2 font-medium leading-none ${trendColor}`}
             >
-              {deltaText}
-              {Icon && <Icon className="h-4 w-4" />}
+              {trendText}
             </div>
           )}
-          {footerSubtext && (
+
+          {footerNote && (
             <div className="text-muted-foreground leading-none">
-              {footerSubtext}
+              {footerNote}
             </div>
           )}
         </CardFooter>
