@@ -3,123 +3,19 @@ import {
   Experimental_Agent as Agent,
   convertToModelMessages,
   UIMessage,
-  tool,
   stepCountIs,
 } from "ai";
-import { z } from "zod";
 import fs from "fs";
 import path from "path";
+import { generateKpiCard, generateBarChart } from "./tools";
 
 const systemPrompt = fs.readFileSync(
-  path.join(process.cwd(), "app/ai/prompts/dashboard-agent.md"),
+  path.join(
+    process.cwd(),
+    "app/api/agents/dashboard/prompts/dashboard-agent.md"
+  ),
   "utf8"
 );
-
-export const generateKpiCard = tool({
-  description:
-    "Generate one or more KPI cards. The tool accepts an array of KPI card configurations and returns them without modification. Use this tool when you need to create multiple KPI cards in one request.",
-
-  inputSchema: z.object({
-    cards: z
-      .array(
-        z.object({
-          title: z
-            .string()
-            .describe("Main title of the KPI. Example: 'Total Revenue'."),
-
-          value: z
-            .union([z.string(), z.number()])
-            .describe(
-              "Primary KPI value shown in large text. Example: '€24,300' or 78."
-            ),
-
-          description: z
-            .string()
-            .optional()
-            .describe(
-              "Short descriptive text providing context. Example: 'This month'."
-            ),
-
-          trendText: z
-            .string()
-            .optional()
-            .describe(
-              "Text describing the trend or change. Example: '+12.4% compared to last month'."
-            ),
-
-          trendDirection: z
-            .enum(["up", "down"])
-            .optional()
-            .describe(
-              "Direction of the trend indicator. 'up' shows a green value. 'down' shows a red value."
-            ),
-
-          footerNote: z
-            .string()
-            .optional()
-            .describe(
-              "Additional supportive note shown under the trend text. Example: 'Updated 10 minutes ago'."
-            ),
-        })
-      )
-      .describe(
-        "A list of KPI card definitions. Each item represents a single KPI card to be rendered in the dashboard."
-      ),
-  }),
-
-  execute: async (params) => params,
-});
-
-export const generateBarChart = tool({
-  description:
-    "Generate a bar chart by specifying all chart properties. The tool returns the provided chart props without modification. Use this tool when you need to create a BarChartWidget configuration.",
-
-  inputSchema: z.object({
-    title: z
-      .string()
-      .describe(
-        "Main title displayed at the top of the chart card. Example: 'Monthly Revenue'."
-      ),
-
-    description: z
-      .string()
-      .describe(
-        "Short descriptive text shown below the title. Example: 'January - June 2024'."
-      ),
-
-    footerSummary: z
-      .string()
-      .describe(
-        "Primary footer summary message describing performance or trend. Example: 'Revenue increased by 12% this quarter'."
-      ),
-
-    footerSubtext: z
-      .string()
-      .describe(
-        "Supporting text shown below the footer summary. Example: 'Based on internal sales analytics'."
-      ),
-
-    data: z
-      .array(z.record(z.string(), z.union([z.string(), z.number()])))
-      .describe(
-        "Array of chart data objects. Each object must contain: a label field (string) and a value field (number). Example: [{ month: 'January', revenue: 1200 }, { month: 'February', revenue: 1500 }]."
-      ),
-
-    labelKey: z
-      .string()
-      .describe(
-        "Name of the field in each data object used for the X-axis labels. Must refer to a string field. Example: 'month'."
-      ),
-
-    valueKey: z
-      .string()
-      .describe(
-        "Name of the field in each data object used as the numerical Y-axis value. Must refer to a number field. Example: 'revenue'."
-      ),
-  }),
-
-  execute: async (params) => params,
-});
 
 export async function POST(req: Request) {
   const { messages }: { messages: UIMessage[] } = await req.json();
