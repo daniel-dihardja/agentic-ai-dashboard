@@ -43,8 +43,10 @@ import {
   TextPart,
   ToolPart,
 } from "@/types/ai-messages";
+import { DefaultChatTransport } from "ai";
 
 interface ChatBotProps {
+  api?: string;
   debug?: boolean;
   onToolOutput?: (toolName: string, result: unknown, rawPart: ToolPart) => void;
 }
@@ -189,9 +191,16 @@ function MessageRenderer({
   );
 }
 
-export default function ChatBot({ onToolOutput, debug = false }: ChatBotProps) {
+export default function ChatBot({
+  api = "/api/chat",
+  onToolOutput,
+  debug = false,
+}: ChatBotProps) {
   const [input, setInput] = useState("");
-  const { messages, sendMessage, status, regenerate } = useChat();
+
+  const { messages, sendMessage, status, regenerate } = useChat({
+    transport: new DefaultChatTransport({ api }),
+  });
 
   useToolOutput({ messages, onToolOutput });
 
