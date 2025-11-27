@@ -7,55 +7,63 @@ import {
   stepCountIs,
 } from "ai";
 import { z } from "zod";
+import fs from "fs";
+import path from "path";
+
+const systemPrompt = fs.readFileSync(
+  path.join(process.cwd(), "app/ai/prompts/dashboard-agent.md"),
+  "utf8"
+);
 
 export const generateKpiCard = tool({
   description:
-    "Generate a KPI card by specifying all KPI properties. The tool returns the provided KpiCard configuration without modification. Use this tool when you need to create a KpiCard widget configuration.",
+    "Generate one or more KPI cards. The tool accepts an array of KPI card configurations and returns them without modification. Use this tool when you need to create multiple KPI cards in one request.",
 
   inputSchema: z.object({
-    title: z
-      .string()
-      .describe("Main title of the KPI. Example: 'Total Revenue'."),
+    cards: z
+      .array(
+        z.object({
+          title: z
+            .string()
+            .describe("Main title of the KPI. Example: 'Total Revenue'."),
 
-    value: z
-      .union([z.string(), z.number()])
-      .describe(
-        "Primary KPI value shown in large text. Example: '€24,300' or 78."
-      ),
+          value: z
+            .union([z.string(), z.number()])
+            .describe(
+              "Primary KPI value shown in large text. Example: '€24,300' or 78."
+            ),
 
-    description: z
-      .string()
-      .optional()
-      .describe(
-        "Short descriptive text providing context. Example: 'This month'."
-      ),
+          description: z
+            .string()
+            .optional()
+            .describe(
+              "Short descriptive text providing context. Example: 'This month'."
+            ),
 
-    trendText: z
-      .string()
-      .optional()
-      .describe(
-        "Text describing the trend or change. Example: '+12.4% compared to last month'."
-      ),
+          trendText: z
+            .string()
+            .optional()
+            .describe(
+              "Text describing the trend or change. Example: '+12.4% compared to last month'."
+            ),
 
-    trendDirection: z
-      .enum(["up", "down"])
-      .optional()
-      .describe(
-        "Direction of the trend arrow. 'up' shows a green arrow. 'down' shows a red arrow. If omitted, no arrow is shown."
-      ),
+          trendDirection: z
+            .enum(["up", "down"])
+            .optional()
+            .describe(
+              "Direction of the trend indicator. 'up' shows a green value. 'down' shows a red value."
+            ),
 
-    footerNote: z
-      .string()
-      .optional()
+          footerNote: z
+            .string()
+            .optional()
+            .describe(
+              "Additional supportive note shown under the trend text. Example: 'Updated 10 minutes ago'."
+            ),
+        })
+      )
       .describe(
-        "Additional note shown below the trend text. Example: 'Updated 5 minutes ago'."
-      ),
-
-    icon: z
-      .string()
-      .optional()
-      .describe(
-        "Optional Lucide icon name to override the default trend icon. Example: 'DollarSign'. If omitted, default icons are used."
+        "A list of KPI card definitions. Each item represents a single KPI card to be rendered in the dashboard."
       ),
   }),
 
@@ -123,19 +131,7 @@ export async function POST(req: Request) {
       generateBarChart,
       generateKpiCard,
     },
-    system: `
-      When calling "generateBarChart", always provide ALL fields:
-      title, description, footerSummary, footerSubtext, data, labelKey, valueKey.
-
-      When calling "generateKpiCard", always provide at minimum:
-      title and value.
-      All other fields are optional, but if included, must follow the schema.
-
-      For both tools:
-      - ALWAYS generate your own mocked data.
-      - NEVER ask the user for data.
-      - Only call a tool when all required fields are ready.
-    `,
+    system: systemPrompt,
   });
 
   const stream = agent.stream({
